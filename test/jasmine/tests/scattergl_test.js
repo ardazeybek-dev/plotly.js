@@ -974,3 +974,120 @@ describe('Test texttemplate for scattergl', function() {
         ['%{x} is %{y}', ['*0* is $1000.00 !', '*1* is $1200.00 !']]
     ]);
 });
+
+describe('Test scattergl text with points that are invalid on a log axis', function() {
+    var gd;
+
+    beforeEach(function() {
+        gd = createGraphDiv();
+    });
+
+    afterEach(function(done) {
+        Plotly.purge(gd);
+        destroyGraphDiv();
+        setTimeout(done, 500);
+    });
+
+    function _textPositions() {
+        var scene = gd._fullLayout._plots.xy._scene;
+        expect(scene.glText.length).toBe(1, 'one gl-text instance');
+        return scene.textOptions[0].positions;
+    }
+
+    function _assertPositions(axLetter, badIndices) {
+        var positions = _textPositions();
+        var offset = axLetter === 'x' ? 0 : 1;
+        for(var i = 0; i < positions.length / 2; i++) {
+            var v = positions[i * 2 + offset];
+            if(badIndices.indexOf(i) !== -1) {
+                expect(v).toBeNaN();
+            } else {
+                expect(isFinite(v)).toBe(true, axLetter + ' position of point ' + i);
+            }
+        }
+    }
+
+    it('@gl should not throw when relayout to a log x axis and the first x is 0', function(done) {
+        Plotly.newPlot(gd, [{
+            type: 'scattergl',
+            mode: 'markers+text',
+            x: [0, 120, 4500, 30000],
+            y: [1, 5, 3, 8],
+            text: ['new-pkg', 'alpha', 'beta', 'gamma']
+        }])
+        .then(function() {
+            return Plotly.relayout(gd, 'xaxis.type', 'log');
+        })
+        .then(function() {
+            _assertPositions('x', [0]);
+            return Plotly.relayout(gd, 'xaxis.type', 'linear');
+        })
+        .then(function() {
+            _assertPositions('x', []);
+        })
+        .then(done, done.fail);
+    });
+
+    it('@gl should not throw when starting on a log x axis and the first x is 0', function(done) {
+        Plotly.newPlot(gd, [{
+            type: 'scattergl',
+            mode: 'text',
+            x: [0, 1, 2],
+            y: [6, 4, 5],
+            text: ['a', 'b', 'c']
+        }], {
+            xaxis: {type: 'log'}
+        })
+        .then(function() {
+            _assertPositions('x', [0]);
+        })
+        .then(done, done.fail);
+    });
+
+    it('@gl should not throw for mode text on a log x axis when x is omitted', function(done) {
+        Plotly.newPlot(gd, [{
+            type: 'scattergl',
+            mode: 'text',
+            y: [6, 4, 5],
+            text: ['a', 'b', 'c']
+        }], {
+            xaxis: {type: 'log'}
+        })
+        .then(function() {
+            _assertPositions('x', [0]);
+        })
+        .then(done, done.fail);
+    });
+
+    it('@gl should not throw when the first y is 0 on a log y axis', function(done) {
+        Plotly.newPlot(gd, [{
+            type: 'scattergl',
+            mode: 'markers+text',
+            x: [1, 2, 3],
+            y: [0, 4, 5],
+            text: ['a', 'b', 'c']
+        }], {
+            yaxis: {type: 'log'}
+        })
+        .then(function() {
+            _assertPositions('y', [0]);
+        })
+        .then(done, done.fail);
+    });
+
+    it('@gl should keep working when the invalid x is not the first point', function(done) {
+        Plotly.newPlot(gd, [{
+            type: 'scattergl',
+            mode: 'markers+text',
+            x: [1, 0, 2],
+            y: [6, 4, 5],
+            text: ['a', 'b', 'c']
+        }], {
+            xaxis: {type: 'log'}
+        })
+        .then(function() {
+            _assertPositions('x', [1]);
+        })
+        .then(done, done.fail);
+    });
+});

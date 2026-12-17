@@ -61,14 +61,16 @@ module.exports = function calc(gd, trace) {
         _ids[i] = i;
     }
 
+    // c2l gives BADNUM (undefined) for values <= 0 on log axes,
+    // keep NaN for those so gl-text and regl-scatter2d skip them
     if(xa.type === 'log') {
         for(i = 0; i < len2; i += 2) {
-            positions[i] = xa.c2l(positions[i]);
+            positions[i] = logPosition(xa, positions[i]);
         }
     }
     if(ya.type === 'log') {
         for(i = 1; i < len2; i += 2) {
-            positions[i] = ya.c2l(positions[i]);
+            positions[i] = logPosition(ya, positions[i]);
         }
     }
 
@@ -136,6 +138,11 @@ function expandForErrorBars(trace, ax, opts) {
     var errExt = findExtremes(ax, opts._bnds, {padded: true});
     extremes.min = extremes.min.concat(errExt.min);
     extremes.max = extremes.max.concat(errExt.max);
+}
+
+function logPosition(ax, v) {
+    var l = ax.c2l(v);
+    return l === BADNUM ? NaN : l;
 }
 
 function sceneOptions(gd, subplot, trace, positions, x, y) {
